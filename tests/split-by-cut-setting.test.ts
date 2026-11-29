@@ -6,6 +6,7 @@ import {
   LightBurnProject,
   ShapeBase,
   ShapeGroup,
+  ShapeRect,
   splitLightBurnProjectByCutSetting,
 } from "../index"
 
@@ -69,6 +70,44 @@ test("splits an LBRN2 project into one file per CutSetting", () => {
 
     expect(file.content).toContain(`<name Value="${file.cutSettingName}"/>`)
 
+    const cutIndexes = parsed.children.flatMap((child) =>
+      collectShapeCutIndexes(child),
+    )
+    if (file.shapeCount > 0) {
+      expect(new Set(cutIndexes)).toEqual(new Set([file.cutIndex]))
+    }
+    expect(cutIndexes).toHaveLength(file.shapeCount)
+  }
+})
+
+test("does not leak child shapes with different CutIndex from a CutIndex=0 ShapeGroup", () => {
+  const cutSetting0 = new CutSetting({ index: 0, name: "Layer0", type: "Cut" })
+  const cutSetting1 = new CutSetting({ index: 1, name: "Layer1", type: "Cut" })
+  const rectOnLayer1 = new ShapeRect()
+  rectOnLayer1.cutIndex = 1
+  rectOnLayer1.w = 20
+  rectOnLayer1.h = 10
+  const group = new ShapeGroup()
+  group.cutIndex = 0
+  group.children = [rectOnLayer1]
+
+  const project = new LightBurnProject({
+    appVersion: "1.7.00",
+    formatVersion: "1",
+    children: [cutSetting0, cutSetting1, group],
+  })
+
+  const files = splitLightBurnProjectByCutSetting(project)
+  const cut0 = files.find((file) => file.cutIndex === 0)
+  const cut1 = files.find((file) => file.cutIndex === 1)
+
+  expect(cut0?.shapeCount).toBe(0)
+  expect(cut1?.shapeCount).toBe(1)
+
+  for (const file of files) {
+    const parsed = LightBurnBaseElement.parse(file.content)
+    expect(parsed).toBeInstanceOf(LightBurnProject)
+    if (!(parsed instanceof LightBurnProject)) continue
     const cutIndexes = parsed.children.flatMap((child) =>
       collectShapeCutIndexes(child),
     )
