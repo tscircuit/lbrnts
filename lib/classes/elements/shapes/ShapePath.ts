@@ -74,7 +74,9 @@ export class ShapePath extends ShapeBase {
 
     // Add PrimList
     if (this.prims.length > 0) {
-      children.push(new PrimListElement(this.prims))
+      children.push(
+        new PrimListElement(this.prims, this.verts.length, this.isClosed),
+      )
     }
 
     return children
@@ -127,7 +129,10 @@ export class ShapePath extends ShapeBase {
       if (typeof primList === "string") {
         // Check if it's the compact encoded format (e.g., "L0 1B1 2L2 3")
         if (primList.match(/[LB]\d+\s+\d+/)) {
-          path.prims = ShapePath.parseEncodedPrimList(primList)
+          const parsedEncoded =
+            ShapePath.parseEncodedPrimListWithClosure(primList)
+          path.prims = parsedEncoded.prims
+          path.isClosed = parsedEncoded.isClosed
         }
         // Handle simple string format (e.g., "LineOpen", "LineClosed")
         else if (primList.includes("Line")) {
@@ -264,22 +269,33 @@ export class ShapePath extends ShapeBase {
    * where L = Line (type 0), B = Bezier (type 1)
    */
   static parseEncodedPrimList(encoded: string): Prim[] {
+    return ShapePath.parseEncodedPrimListWithClosure(encoded).prims
+  }
+
+  private static parseEncodedPrimListWithClosure(encoded: string): {
+    prims: Prim[]
+    isClosed: boolean
+  } {
     const prims: Prim[] = []
     // Match each primitive: Letter followed by two numbers
     // Pattern: (L|B)(\d+)\s+(\d+)
     const primPattern = /([LB])(\d+)\s+(\d+)/g
-    const matches = encoded.matchAll(primPattern)
+    const matches = [...encoded.matchAll(primPattern)]
 
     for (const match of matches) {
       const primType = match[1]! // 'L' or 'B'
-      // Note: fromIdx and toIdx are in the encoded string but we don't store them
-      // The primitive's position in the array determines which vertices it connects
       prims.push({
         type: primType === "L" ? 0 : 1, // L=0 (Line), B=1 (Bezier)
       })
     }
 
-    return prims
+    const firstFromIdx = matches[0] ? Number.parseInt(matches[0][2]!, 10) : -1
+    const lastToIdx = matches[matches.length - 1]
+      ? Number.parseInt(matches[matches.length - 1]![3]!, 10)
+      : -1
+    const isClosed = matches.length > 0 && lastToIdx === firstFromIdx
+
+    return { prims, isClosed }
   }
 
   /**
@@ -387,11 +403,15 @@ class VertListElement extends LightBurnBaseElement {
  */
 class PrimListElement extends LightBurnBaseElement {
   private prims: Prim[]
+  private vertCount: number
+  private isClosed: boolean
 
-  constructor(prims: Prim[]) {
+  constructor(prims: Prim[], vertCount = 0, isClosed = true) {
     super()
     this.token = "PrimList"
     this.prims = prims
+    this.vertCount = vertCount
+    this.isClosed = isClosed
   }
 
   override toXml(indent = 0): string {
@@ -401,11 +421,17 @@ class PrimListElement extends LightBurnBaseElement {
     // Format: L{fromIdx} {toIdx}B{fromIdx} {toIdx}...
     // where L = LineTo (type 0), B = BezierTo (type 1)
     let encoded = ""
-    for (let i = 0; i < this.prims.length; i++) {
+    const segmentCount = this.isClosed
+      ? this.prims.length
+      : this.vertCount > 0
+        ? Math.min(this.prims.length, Math.max(0, this.vertCount - 1))
+        : this.prims.length
+
+    for (let i = 0; i < segmentCount; i++) {
       const prim = this.prims[i]!
       const primType = prim.type === 0 ? "L" : "B"
       const fromIdx = i
-      const toIdx = (i + 1) % this.prims.length // wrap around for closed paths
+      const toIdx = this.isClosed ? (i + 1) % this.prims.length : i + 1
       encoded += `${primType}${fromIdx} ${toIdx}`
     }
 

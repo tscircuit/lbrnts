@@ -29,7 +29,10 @@ export const pathRenderer: ShapeRenderer<ShapePath> = {
 
     // Build the path data string
     let d = ""
-    for (let i = 0; i < p.prims.length; i++) {
+    const segmentCount = p.isClosed
+      ? p.prims.length
+      : Math.min(p.prims.length, Math.max(0, p.verts.length - 1))
+    for (let i = 0; i < segmentCount; i++) {
       const prim = p.prims[i]!
       const startV = p.verts[i]!
       const endV = p.verts[(i + 1) % p.verts.length]!

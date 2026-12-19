@@ -21,7 +21,11 @@ export function shapePathToPathData(path: ShapePath): string {
   const matrix = path.xform ? arrayToMatrix(path.xform) : identity()
   let d = ""
 
-  for (let i = 0; i < path.prims.length; i++) {
+  const segmentCount = path.isClosed
+    ? path.prims.length
+    : Math.min(path.prims.length, Math.max(0, path.verts.length - 1))
+
+  for (let i = 0; i < segmentCount; i++) {
     const prim = path.prims[i]!
     const startV = path.verts[i]!
     const endV = path.verts[(i + 1) % path.verts.length]!
