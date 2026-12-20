@@ -14,6 +14,26 @@ export class ShapeText extends ShapeBase {
     this.token = "Shape.Text"
   }
 
+  override getXmlAttributes(): Record<
+    string,
+    string | number | boolean | undefined
+  > {
+    return {
+      Type: "Text",
+      ...this.getShapeXmlAttributes(),
+      Text: this.text,
+      Font: this.font,
+    }
+  }
+
+  override getChildren(): LightBurnBaseElement[] {
+    const children = super.getChildren()
+    if (this.backupPath) {
+      children.push(new BackupPathElement(this.backupPath))
+    }
+    return children
+  }
+
   static override fromXmlJson(node: XmlJsonElement): ShapeText {
     const text = new ShapeText()
     const common = ShapeBase.readCommon(node)
@@ -35,3 +55,28 @@ export class ShapeText extends ShapeBase {
 }
 
 LightBurnBaseElement.register("Shape.Text", ShapeText)
+
+class BackupPathElement extends LightBurnBaseElement {
+  private backupPath: ShapePath
+
+  constructor(backupPath: ShapePath) {
+    super()
+    this.token = "BackupPath"
+    this.backupPath = backupPath
+  }
+
+  override getXmlTag(): string {
+    return "BackupPath"
+  }
+
+  override getXmlAttributes(): Record<
+    string,
+    string | number | boolean | undefined
+  > {
+    return this.backupPath.getXmlAttributes()
+  }
+
+  override getChildren(): LightBurnBaseElement[] {
+    return this.backupPath.getChildren()
+  }
+}

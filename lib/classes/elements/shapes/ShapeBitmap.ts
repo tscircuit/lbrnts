@@ -98,6 +98,40 @@ export class ShapeBitmap extends ShapeBase {
     this._gammaAdjust = value
   }
 
+  override getXmlAttributes(): Record<
+    string,
+    string | number | boolean | undefined
+  > {
+    return {
+      Type: "Bitmap",
+      ...this.getShapeXmlAttributes(),
+      W: this._w,
+      H: this._h,
+      Grayscale: this._grayscale,
+      Negative: this._negative,
+      Data: this._dataBase64,
+    }
+  }
+
+  override getChildren(): LightBurnBaseElement[] {
+    const children = super.getChildren()
+    const childValues: Array<[string, string | number | boolean | undefined]> =
+      [
+        ["DPI", this._dpi],
+        ["DitherMode", this._ditherMode],
+        ["Halftone", this._halftone],
+        ["BrightnessAdjust", this._brightnessAdjust],
+        ["ContrastAdjust", this._contrastAdjust],
+        ["GammaAdjust", this._gammaAdjust],
+      ]
+    for (const [tag, value] of childValues) {
+      if (value !== undefined) {
+        children.push(new BitmapValueElement(tag, value))
+      }
+    }
+    return children
+  }
+
   static override fromXmlJson(node: XmlJsonElement): ShapeBitmap {
     const bitmap = new ShapeBitmap()
     const common = ShapeBase.readCommon(node)
@@ -130,3 +164,20 @@ export class ShapeBitmap extends ShapeBase {
 }
 
 LightBurnBaseElement.register("Shape.Bitmap", ShapeBitmap)
+
+class BitmapValueElement extends LightBurnBaseElement {
+  private value: string | number | boolean
+
+  constructor(tag: string, value: string | number | boolean) {
+    super()
+    this.token = tag
+    this.value = value
+  }
+
+  override getXmlAttributes(): Record<
+    string,
+    string | number | boolean | undefined
+  > {
+    return { Value: this.value }
+  }
+}

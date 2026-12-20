@@ -12,6 +12,18 @@ export class ShapeEllipse extends ShapeBase {
     this.token = "Shape.Ellipse"
   }
 
+  override getXmlAttributes(): Record<
+    string,
+    string | number | boolean | undefined
+  > {
+    return {
+      Type: "Ellipse",
+      ...this.getShapeXmlAttributes(),
+      Rx: this.rx,
+      Ry: this.ry,
+    }
+  }
+
   static override fromXmlJson(node: XmlJsonElement): ShapeEllipse {
     const ellipse = new ShapeEllipse()
     const common = ShapeBase.readCommon(node)
