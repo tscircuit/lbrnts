@@ -2,6 +2,20 @@ import type { XmlJsonElement } from "../../xml-parsing/xml-parsing-types"
 import { LightBurnBaseElement } from "../LightBurnBaseElement"
 import { boolish, num } from "./_coerce"
 
+class VariableTextSetting extends LightBurnBaseElement {
+  constructor(
+    tag: string,
+    private value: number,
+  ) {
+    super()
+    this.token = tag
+  }
+
+  override getXmlAttributes() {
+    return { Value: this.value }
+  }
+}
+
 export class VariableText extends LightBurnBaseElement {
   start?: number
   end?: number
@@ -12,6 +26,22 @@ export class VariableText extends LightBurnBaseElement {
   constructor() {
     super()
     this.token = "VariableText"
+  }
+
+  override getChildren(): LightBurnBaseElement[] {
+    const settings: [string, number | undefined][] = [
+      ["Start", this.start],
+      ["End", this.end],
+      ["Current", this.current],
+      ["Increment", this.increment],
+      [
+        "AutoAdvance",
+        this.autoAdvance === undefined ? undefined : Number(this.autoAdvance),
+      ],
+    ]
+    return settings.flatMap(([tag, value]) =>
+      value === undefined ? [] : [new VariableTextSetting(tag, value)],
+    )
   }
 
   static override fromXmlJson(node: XmlJsonElement): VariableText {
